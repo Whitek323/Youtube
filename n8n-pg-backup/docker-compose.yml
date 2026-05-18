@@ -1,0 +1,58 @@
+volumes:
+  db_volume:
+  n8n_volume:
+  
+services:
+  postgres:
+    image: postgres:16
+    container_name: n8n_postgres 
+    restart: always
+    ports:
+      - "5432:5432"
+    environment:
+      - POSTGRES_USER=postgres
+      - POSTGRES_PASSWORD=12345678
+      - POSTGRES_DB=n8n_db
+    volumes:
+      - db_volume:/var/lib/postgresql/data
+    healthcheck:
+      test: ['CMD-SHELL', 'pg_isready -h localhost -U postgres -d n8n_db']
+      interval: 5s
+      timeout: 5s
+      retries: 5
+
+  n8n:
+    image: docker.n8n.io/n8nio/n8n
+    container_name: n8n_app
+    restart: always
+    depends_on:
+      postgres:
+        condition: service_healthy
+    ports:
+      - "5678:5678"
+    environment:
+      - DB_TYPE=postgresdb
+      - DB_POSTGRESDB_HOST=postgres
+      - DB_POSTGRESDB_PORT=5432
+      - DB_POSTGRESDB_DATABASE=n8n_db
+      - DB_POSTGRESDB_USER=postgres
+      - DB_POSTGRESDB_PASSWORD=12345678
+      - GENERIC_TIMEZONE=UTC
+      - TZ=UTC
+      - N8N_ENFORCE_SETTINGS_FILE_PERMISSIONS=true
+      - N8N_RUNNERS_ENABLED=true
+      - N8N_ENCRYPTION_KEY=7c75e8bf7fe8c2b31b9222de426e211dc52c4c9db5de4855b44fcc188282d5c8
+    volumes:
+      - n8n_volume:/home/node/.n8n
+
+  pgweb:
+    image: sosedoff/pgweb
+    container_name: pgweb_container
+    restart: always
+    depends_on:
+      postgres:
+        condition: service_healthy
+    ports:
+      - "8081:8081"
+    environment:
+      - DATABASE_URL=postgres://postgres:12345678@postgres:5432/n8n_db?sslmode=disable
